@@ -27,6 +27,8 @@ export function safeInternalPath(raw: unknown, fallback = "/"): string {
     if (!text.startsWith("/")) return fallback;
   }
   if (BAD.test(text) || text.startsWith("//")) return fallback;
+  // No "." or ".." path segments (the URL parser collapses them, e.g. "/.//x" becomes "//x").
+  if (text.split(/[?#]/)[0].split("/").some((seg) => seg === "." || seg === "..")) return fallback;
   // Finally let the URL parser have the last word: it must stay on our (fixed) origin.
   let u: URL;
   try {
@@ -35,5 +37,8 @@ export function safeInternalPath(raw: unknown, fallback = "/"): string {
     return fallback;
   }
   if (u.origin !== BASE) return fallback;
-  return u.pathname + u.search + u.hash;
+  const out = u.pathname + u.search + u.hash;
+  // Check what we actually return, after the parser's normalising.
+  if (!out.startsWith("/") || out.startsWith("//") || BAD.test(out)) return fallback;
+  return out;
 }
